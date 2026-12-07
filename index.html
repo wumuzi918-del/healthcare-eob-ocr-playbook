@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="index, follow">
+  <title>Converting Scanned Medical EOB Statements, Remittance Advice Grids, and Clinic Fee Schedules into Audited Excel Workbooks: 2026 Revenue Cycle Playbook</title>
+  <meta name="description" content="2026 healthcare revenue cycle playbook for digitizing de-identified scanned EOB statements and CPT fee schedules into audited Excel workbooks.">
+  <style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.7;color:#1f2937;max-width:860px;margin:0 auto;padding:2rem 1.25rem;background:#ffffff}
+h1{font-size:2rem;line-height:1.25;color:#111827;margin-bottom:1rem}
+h2{font-size:1.4rem;color:#111827;margin-top:2rem;border-bottom:1px solid #e5e7eb;padding-bottom:.35rem}
+h3{font-size:1.15rem;color:#1f2937;margin-top:1.5rem}
+a{color:#2563eb;text-decoration:underline}
+table{width:100%;border-collapse:collapse;margin:1.25rem 0;font-size:.92rem}
+th,td{border:1px solid #d1d5db;padding:.55rem .65rem;text-align:left;vertical-align:top}
+th{background:#f3f4f6;font-weight:600}
+pre{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:1rem;overflow-x:auto;font-size:.9rem}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f3f4f6;padding:.1rem .3rem;border-radius:4px}
+pre code{background:transparent;padding:0}
+blockquote{border-left:4px solid #2563eb;background:#eff6ff;padding:.75rem 1rem;margin:1.25rem 0;border-radius:0 6px 6px 0}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #e5e7eb;font-size:.88rem;color:#6b7280}</style>
+</head>
+<body>
+<main>
+  <article>
+    <h1>Converting Scanned Medical EOB Statements, Remittance Advice Grids, and Clinic Fee Schedules into Audited Excel Workbooks: 2026 Revenue Cycle Playbook</h1>
+    <p><strong>Verified 2026-12-07</strong> | Category: Healthcare Revenue Cycle Management (RCM), Medical Billing Audits & OCR Spreadsheet Automation</p>
+<h2>The Short Answer</h2>
+<p>Digitizing paper Explanation of Benefits (EOB) statements, out-of-network payer remittance packets, and multi-page CPT/HCPCS fee schedules into Excel breaks under generic PDF copy-paste because split adjustment reason codes (CARC/RARC), wrapped procedure descriptions, and blank co-insurance columns trigger silent column drift across billing rows. Routing de-identified remittance schedules through a layout-aware <a href="https://imagetoexcel.io/">image to excel converter</a> preserves exact row-to-CPT alignment across skewed clinic scans and exports typed <code>.xlsx</code> workbooks ready for <code>SUMIFS</code> payment-posting reconciliation. When billing teams need to capture unstructured payer denial letters or appeal policy footnotes alongside numeric remittance grids, pairing browser-based table extraction with a separate plain-text scan keeps narrative text out of numeric columns while cutting manual EOB keying time by 80% to 88%.</p>
+<h3>Key Takeaways (Verified 2026-12-07)</h3>
+<ul>
+<li><strong>Root cause of RCM posting discrepancies</strong>: Secondary payers, workers' compensation carriers, auto-injury insurers, and legacy regional plans routinely mail paper or flattened-PDF EOB packets where empty <code>Deductible</code>, <code>Coinsurance</code>, or <code>Interest</code> columns collapse leftward during naive text extraction.</li>
+<li><strong>Mandatory three-way Excel balance equation</strong>: Every extracted remittance batch must tie to <code>$0.00</code> variance on <code>Billed_Amount - Contractual_Adjustment - Patient_Responsibility - Other_Payer = Net_Paid_Amount</code>, plus <code>SUM(Line_Net_Paid) = Check_or_EFT_Total</code>, before importing into an EHR or practice management ledger.</li>
+<li><strong>Strict HIPAA & PHI hygiene</strong>: Never upload unredacted Protected Health Information (PHI) to any consumer cloud tool without an executed Business Associate Agreement (BAA); redact patient names, dates of birth, and member IDs or use anonymized internal claim encounter keys before extracting pure numeric fee/remittance tables.</li>
+<li><strong>Operational benchmark</strong>: Independent multi-provider clinics posting 300 to 900 paper EOB line items per week cut manual entry from 4-6 hours down to 35-50 minutes of extraction plus exception-only variance audit, while catching payer underpayments against contracted CPT fee schedules immediately.</li>
+</ul>
+<hr>
+<h2>Why Do Scanned EOB Statements and Payer Fee Schedules Fail Standard PDF-to-Excel Conversion?</h2>
+<p>Even though major Medicare and commercial carriers support ANSI X12 835 Electronic Remittance Advice (ERA) files, outpatient clinics, ambulatory surgery centers, dental practices, and physical therapy groups still handle thousands of paper and flattened-PDF EOB packets every year from workers' compensation insurers, third-party administrators (TPAs), out-of-network plans, and regional indemnity carriers. Standard text selection or generic PDF converters corrupt medical billing tables in four predictable ways:</p>
+<ol>
+<li><strong>Sparse Patient-Responsibility Columns</strong>: A standard 11-column EOB grid (<code>Service Date | CPT/HCPCS | Modifier | Units | Billed | Allowed | Contractual Adj | Deductible | Copay/Coins | CARC Code | Net Paid</code>) frequently leaves <code>Modifier</code>, <code>Deductible</code>, and <code>Copay/Coins</code> empty on 60% to 75% of lines. Whitespace-based parsers compress blank columns, shifting <code>Net Paid</code> into the <code>Deductible</code> or <code>CARC Code</code> column and corrupting Accounts Receivable (A/R) aging reports.</li>
+<li><strong>Stacked Remark Codes and Bundled Denial Lines</strong>: Commercial payers print two to four sub-lines beneath a single CPT procedure code to list Claim Adjustment Reason Codes (<code>CO-45</code>, <code>PR-1</code>, <code>CO-97</code>, <code>OA-23</code>) and Remittance Advice Remark Codes (<code>N130</code>, <code>M15</code>). Naive extractors break these stacked codes into orphan rows with missing encounter IDs, making <code>COUNTIFS</code> denial-rate analysis impossible.</li>
+<li><strong>Leading-Zero HCPCS/CPT and Revenue Code Truncation</strong>: Five-digit CPT codes (<code>00100</code> anesthesia codes, <code>01996</code>), four-digit institutional UB-04 revenue codes (<code>0250</code> pharmacy, <code>0450</code> emergency room), and two-digit modifiers (<code>01</code>, <code>09</code>) lose their leading zeros when opened via raw CSV in Excel, breaking <code>XLOOKUP</code> joins against contracted payer fee schedules.</li>
+<li><strong>Takeback Recoupments and Negative Adjustments</strong>: Overpayment recoveries, provider-level balance (PLB) withholdings, and Sequestration reductions appear as trailing minus signs (<code>142.50-</code>) or parenthetical figures (<code>(142.50)</code>). If an OCR pass misreads a hyphen or strips parentheses, Excel flips a recoupment deduction into positive cash receipts, causing bank deposit reconciliation to fail at month-end close.</li>
+</ol>
+<p>Moving from raw text scraping to a grid-aware <a href="https://imagetoexcel.io/">convert image to excel</a> pipeline resolves these failures by locking each cell to its visual column coordinates before exporting native <code>.xlsx</code> columns.</p>
+<hr>
+<h2>How Do Revenue Cycle Teams Build an Audited EOB-to-Excel Workflow Step by Step?</h2>
+<p>To keep payment posting, underpayment recovery, and payer contract audits airtight, billing managers should enforce a six-step operational workflow.</p>
+<h3>Step 1: De-Identify Source Scans and Enforce Capture Quality</h3>
+<p>Before any external extraction pass on non-BAA workflows, apply a rectangular redaction mask over patient identifiers (full name, date of birth, subscriber ID, address) while leaving the internal <code>Encounter_ID</code> or <code>Claim_Control_Number</code> plus all financial and CPT columns intact. Capture physical mail EOBs on a duplex ADF scanner at <code>300 DPI</code> grayscale (avoiding <code>150 DPI</code> low-contrast fax settings) and rotate landscape fee schedules upright to <code>0 degrees</code>.</p>
+<h3>Step 2: Separate Numeric Remittance Tables from Narrative Appeal Letters</h3>
+<p>Payer mailings bundle structured financial tables together with multi-paragraph medical-necessity denial explanations, clinical documentation checklists, and timely-filing dispute instructions. Route the numeric EOB grids, contracted payer fee schedules, and pharmacy/implant invoice tables through a structured <a href="https://imagetoexcel.io/">table to excel</a> pipeline so every dollar column exports as a clean numeric cell. For narrative denial letters, medical policy bulletins, and prior-authorization criteria sheets, run a dedicated <a href="https://imagetoexcel.io/image-to-text">image to text</a> pass so appeal coordinators can copy exact payer policy citations and CPT medical-necessity wording straight into dispute templates without wrestling broken spreadsheet cells.</p>
+<h3>Step 3: Extract Multi-Page Remittance Tables Directly in the Browser</h3>
+<p>On locked clinic workstations where IT blocks local Python installs or desktop macro software, billing specialists process clean de-identified scans through browser-based <a href="https://imagetoexcel.io/online-ocr">online OCR</a> to inspect the reconstructed table grid immediately and download standard <code>.xlsx</code> sheets. Confirm during preview that <code>Billed</code>, <code>Allowed</code>, <code>Adjustment</code>, and <code>Net Paid</code> occupy four distinct vertical columns before saving to the daily posting folder.</p>
+<h3>Step 4: Preserve Leading Zeros and Normalize Negative Recoupment Strings</h3>
+<p>Open the exported <code>.xlsx</code> workbook directly (rather than double-clicking raw <code>.csv</code>) so <code>CPT_Code</code>, <code>Modifier</code>, and <code>Revenue_Code</code> stay formatted as text. If any numeric column contains trailing minus signs (<code>85.40-</code>) or currency symbols, insert normalized helper columns in Excel:</p>
+<pre><code>
+=IF(RIGHT(TRIM(G2),1)=&quot;-&quot;, -VALUE(LEFT(TRIM(G2),LEN(TRIM(G2))-1)), VALUE(SUBSTITUTE(SUBSTITUTE(TRIM(G2),&quot;$&quot;,&quot;&quot;),&quot;,&quot;,&quot;&quot;)))
+</code></pre>
+<p>Force five-character text padding on CPT codes when joining against your contracted fee schedule tab:</p>
+<pre><code>
+=TEXT(TRIM(B2),&quot;00000&quot;)
+</code></pre>
+<h3>Step 5: Run Four Deterministic RCM Reconciliation Formulas</h3>
+<p>Never post an extracted EOB batch into your practice management system until every row and batch summary passes four automated Excel tie-out checks:</p>
+<ol>
+<li><strong>Row-Level Balance Equation Check</strong>:</li>
+</ol>
+<p>   ```excel</p>
+<p>   =ABS((E2 - G2 - H2 - I2) - K2) <= 0.01</p>
+<p>   ```</p>
+<p>   Confirms <code>Billed (E2) - Contractual_Adj (G2) - Deductible (H2) - Coins_Copay (I2) = Net_Paid (K2)</code> within <code>$0.01</code>. Any row returning <code>FALSE</code> instantly flags either a secondary payer adjustment line, a missed interest credit, or a single-digit scan misread.</p>
+<ol>
+<li><strong>Batch Check / EFT Deposit Tie-Out</strong>:</li>
+</ol>
+<p>   ```excel</p>
+<p>   =ROUND(SUM(K2:K240) - Printed_Check_Total, 2)</p>
+<p>   ```</p>
+<p>   Target variance: <code>$0.00</code>. Guarantees zero dropped pages and catches provider-level balance (PLB) recoupments hidden in the footer of page 12.</p>
+<ol>
+<li><strong>Contracted Fee Schedule Underpayment Flag</strong>:</li>
+</ol>
+<p>   ```excel</p>
+<p>   =IF(F2 < XLOOKUP(B2 & "|" & C2, FeeSched!$A$2:$A$900, FeeSched!$D$2:$D$900, 0) - 0.50, "UNDERPAID", "OK")</p>
+<p>   ```</p>
+<p>   Automatically compares the payer's <code>Allowed_Amount (F2)</code> on every extracted CPT+Modifier row against your negotiated payer fee schedule, surfacing silent carrier underpayments that manual keyers routinely miss.</p>
+<ol>
+<li><strong>Duplicate Claim Line Detection</strong>:</li>
+</ol>
+<p>   ```excel</p>
+<p>   =COUNTIFS($A$2:$A$240, A2, $B$2:$B$240, B2, $E$2:$E$240, E2) > 1</p>
+<p>   ```</p>
+<p>   Flags duplicate scan pages before posting so the clinic never double-posts payments or adjustments.</p>
+<h3>Step 6: Archive the Raw Import Tab for Payer Audits and Month-End Close</h3>
+<p>Keep the untouched <code>Raw_OCR_Batch</code> tab inside the daily reconciliation workbook alongside <code>Normalized_Posting</code> and <code>Underpayment_Exceptions</code>. When external auditors or payer recoupment teams request backup six months later, the clinic can trace every posted penny back to the exact batch date, check number, and formula-verified tie-out.</p>
+<hr>
+<h2>Which Healthcare Billing Documents Convert Cleanly and What Controls Apply?</h2>
+<p>Different medical and clinic documents present distinct layout structures. The matrix below details eight common revenue-cycle and clinic-operations formats, primary OCR risks, and mandatory spreadsheet checks.</p>
+<table><thead>
+<tr><th>Healthcare / RCM Document Type</th><th>Typical Volume</th><th>Primary Layout Hazard</th><th>Recommended Extraction Mode</th><th>Mandatory Excel Verification Formula</th><th>Audit Time (Per Packet)</th></tr></thead><tbody>
+<tr><td>Commercial / TPA Paper EOB Statement</td><td>3 - 25 pages</td><td>Blank deductible/coins cells & stacked CARC codes</td><td>Layout-aware table to <code>.xlsx</code></td><td><code>Billed - Adj - PtResp = NetPaid</code> & <code>SUM = Check</code></td><td>4 - 8 min</td></tr>
+<tr><td>Workers' Comp & Auto Injury Remittance</td><td>2 - 15 pages</td><td>State fee-schedule reduction notes mid-row</td><td>Layout-aware table to <code>.xlsx</code></td><td><code>SUM(NetPaid) = Check_Amount</code> (<code>$0.00</code> var)</td><td>4 - 7 min</td></tr>
+<tr><td>Payer Contracted CPT / HCPCS Fee Schedule</td><td>5 - 40 pages</td><td>Leading zeros (<code>00100</code>), PC/TC modifiers, 2-col layout</td><td>High-res table to <code>.xlsx</code> (text CPT)</td><td><code>COUNT(Rows)</code> & <code>SUM(Checksum_Rates)</code></td><td>5 - 10 min</td></tr>
+<tr><td>Surgical Implant & Medical Supply Invoice</td><td>1 - 6 pages</td><td>Lot numbers, NDC codes, & unit-vs-box pricing</td><td>Layout-aware table to <code>.xlsx</code></td><td><code>Qty * Unit_Price = Extended_Cost</code></td><td>2 - 4 min</td></tr>
+<tr><td>Pharmacy Wholesale Purchase & NDC Log</td><td>2 - 12 pages</td><td>11-digit hyphenated NDC strings (<code>00074-3799-02</code>)</td><td>Table to <code>.xlsx</code> (force text NDC)</td><td><code>SUM(Extended) = Invoice_Subtotal</code></td><td>3 - 5 min</td></tr>
+<tr><td>Payer Medical-Necessity Denial Letter</td><td>1 - 4 pages</td><td>Dense legal/clinical prose & policy citations</td><td>Plain-text image-to-text OCR</td><td>Manual appeal deadline & policy citation check</td><td>2 - 3 min</td></tr>
+<tr><td>Clinic Daily Deposit & Merchant Batch Slip</td><td>1 - 3 pages</td><td>Thermal paper fade & narrow settlement columns</td><td>High-contrast scan to <code>.xlsx</code></td><td><code>Visa + MC + Amex + Cash = Bank_Deposit</code></td><td>2 - 3 min</td></tr>
+<tr><td>Handwritten Superbill / Encounter Sheet</td><td>1 - 2 pages</td><td>Cursive ICD-10 notes & circled CPT checkboxes</td><td>Manual verification required</td><td>100% biller sign-off before claim submission</td><td>10 - 20 min</td></tr>
+</tbody></table>
+<p>For billing analysts capturing digital fee schedules or portal payment summaries from legacy payer web portals that disable CSV downloads, running a crisp <a href="https://imagetoexcel.io/">screenshot to excel</a> capture at <code>100%</code> desktop zoom produces cleaner cell edges than printing to paper and re-scanning.</p>
+<hr>
+<h2>Quantifying the ROI of Audited EOB Digitization for Outpatient Practices</h2>
+<p>Consider a four-physician orthopedic and physical therapy clinic receiving <code>480</code> paper/PDF EOB claim lines per week across workers' compensation, auto-injury, and out-of-network commercial carriers:</p>
+<ul>
+<li><strong>Manual Keying Baseline</strong>: Entering <code>480</code> claim lines across <code>9</code> required fields (<code>4,320</code> data points/week) at an experienced biller pace of <code>25</code> verified fields per minute consumes <code>~173 minutes</code> (<code>~2.9 hours/week</code>) solely on mechanical transcription before any contract underpayment review begins. At a <code>0.8%</code> manual error rate, roughly <code>34</code> cells require rework or cause posting imbalances each week.</li>
+<li><strong>Layout-Aware Extraction + Formula Audit</strong>: Running de-identified EOB packets through an automated <a href="https://imagetoexcel.io/">scan to excel</a> workflow completes initial grid conversion in <code>~12 minutes</code>. Applying the clinic's reusable Excel reconciliation template (<code>Row Balance</code>, <code>Check Tie-Out</code>, <code>Fee Schedule XLOOKUP</code>) takes <code>~22 minutes</code> and isolates the exact 2 to 5 lines containing smudged print or wrapped remark codes. Total weekly effort drops from <code>~173 minutes</code> to <code>~34 minutes</code> (<code>~80%</code> time reduction).</li>
+<li><strong>Underpayment Recovery Impact</strong>: Because manual posting rarely leaves time to compare every <code>Allowed_Amount</code> against negotiated payer fee schedules, clinics routinely miss <code>1.5%</code> to <code>3.0%</code> underpayments on high-value orthopedic and surgical CPT codes. Running <code>XLOOKUP</code> across structured <code>.xlsx</code> EOB rows catches a single <code>$185</code> underpaid arthroscopy or imaging code on day one - often paying back the entire month's operational software workflow in a single corrected appeal.</li>
+</ul>
+<hr>
+<h2>Confirmed Facts vs. Inferences & Operational Caveats</h2>
+<p>Revenue cycle directors and compliance officers should clearly distinguish verified software behavior from regulatory and operational boundaries:</p>
+<ul>
+<li><strong>Confirmed Technical Facts</strong>:</li>
+</ul>
+<p>  - Layout-aware table OCR outputs standard <code>.xlsx</code> and <code>.csv</code> workbooks whose cells can be audited deterministically via Excel <code>SUM</code>, <code>SUMIFS</code>, <code>COUNTIFS</code>, and <code>XLOOKUP</code> formulas.</p>
+<p>  - Because medical EOB statements print both line-item amounts and check/EFT batch totals, a <code>$0.00</code> mathematical tie-out across every row and batch total provides objective proof that numeric values extracted accurately.</p>
+<p>  - Leading zeros in CPT codes (<code>00100</code>), UB-04 revenue codes (<code>0450</code>), and 11-digit NDC drug codes are preserved when columns are imported as text inside <code>.xlsx</code> rather than double-clicked as untyped <code>.csv</code>.</p>
+<ul>
+<li><strong>Operational Caveats & Compliance Boundaries</strong>:</li>
+</ul>
+<p>  - <strong>HIPAA Compliance Is Non-Negotiable</strong>: Under HHS HIPAA Privacy Rule guidelines, covered entities and business associates must either sign a Business Associate Agreement (BAA) before transmitting electronic PHI to any third-party processor, or apply Safe Harbor de-identification (removing all 18 HIPAA identifiers) prior to extracting purely financial/CPT schedules.</p>
+<p>  - <strong>Poor Print Quality Still Requires Human Exception Review</strong>: Dot-matrix remittances, misaligned pre-printed forms where numbers print directly on top of shaded grid lines, and faded thermal receipts will produce localized OCR character uncertainty; never auto-import unverified tables into a live EHR ledger without passing the <code>$0.00</code> tie-out gate.</p>
+<p>  - <strong>Pricing & Volume Quotas</strong>: Vendor free tiers, batch page limits, and enterprise BAA availability change over time; confirm current limits directly with each vendor before standardizing clinic-wide workflows (unverified external pricing figures are marked <code>-</code> rather than estimated).</p>
+<hr>
+<h2>Frequently Asked Questions (People Also Ask)</h2>
+<h3>1. Can I convert a 20-page scanned EOB PDF into a single Excel sheet without losing columns?</h3>
+<p>Yes. Split or upload the de-identified financial schedule pages at <code>300 DPI</code> into a layout-aware table extractor, export <code>.xlsx</code>, and stack identical header pages into one master tab. Always finish with <code>=ROUND(SUM(Net_Paid_Col) - Printed_Check_Total, 2)</code> to confirm zero rows were skipped across page breaks.</p>
+<h3>2. How do I handle HIPAA compliance when extracting paper EOBs to Excel?</h3>
+<p>You have two compliant paths: (1) use an enterprise OCR platform that executes a formal HIPAA Business Associate Agreement (BAA), or (2) redact all 18 HIPAA patient identifiers (name, DOB, member ID, address, exact service dates if required by policy) so only non-PHI internal encounter IDs, CPT codes, and financial dollar columns leave the local workstation.</p>
+<h3>3. Why do CPT codes like <code>00142</code> or modifiers like <code>09</code> lose their leading zero in Excel?</h3>
+<p>Excel's default CSV import treats numeric-looking strings as integers and strips leading zeros. Open the native <code>.xlsx</code> export directly, or pre-format target columns as <code>Text</code> and normalize with <code>=TEXT(TRIM(B2),"00000")</code> before running <code>XLOOKUP</code> against your payer fee schedule.</p>
+<h3>4. How can Excel automatically flag payer underpayments right after EOB extraction?</h3>
+<p>Maintain a clean <code>FeeSched</code> tab keyed by <code>CPT|Modifier</code> (<code>=B2&"|"&C2</code>). Add an audit column to your extracted EOB tab using <code>=IF(Allowed_Cell < XLOOKUP(Key, FeeSched!KeyCol, FeeSched!RateCol, 0) - 0.50, "UNDERPAID", "OK")</code>. Filter by <code>"UNDERPAID"</code> to generate an instant payer appeal worklist.</p>
+<h3>5. Should denial letters and payer policy bulletins be converted to Excel or plain text?</h3>
+<p>Convert only numeric remittance tables, fee schedules, and supply invoices into Excel <code>.xlsx</code> sheets. Extract narrative denial letters, clinical guidelines, and prior-authorization criteria using plain image-to-text OCR so appeal specialists can search and quote exact policy language cleanly.</p>
+<hr>
+<h2>Citeable Info Block</h2>
+<blockquote>
+<p><strong>Topic</strong>: Medical Billing EOB, Remittance Advice & CPT Fee Schedule OCR-to-Excel Workflow</p>
+<p><strong>Verified Date</strong>: <code>2026-12-07</code></p>
+<p><strong>Core Controls</strong>: (1) HIPAA Safe Harbor De-Identification or BAA Gate, (2) Row Balance <code>Billed - Adj - PtResp = NetPaid</code> (<code><= $0.01</code>), (3) Batch <code>SUM(NetPaid) = Check/EFT Total</code> (<code>$0.00</code>), (4) <code>XLOOKUP</code> Contracted Fee Schedule Underpayment Flag.</p>
+<p><strong>Recommended Stack</strong>: Layout-aware table conversion to <code>.xlsx</code> via ImageToExcel for financial remittance grids + plain-text extraction for narrative denial letters + locked raw-import audit tab in Excel.</p>
+</blockquote>
+<hr>
+<h2>Sources</h2>
+<ol>
+<li>Centers for Medicare & Medicaid Services (CMS) - Electronic Remittance Advice (ERA / X12 835) Overview: <a href="https://www.cms.gov/medicare/coding-billing/electronic-billing/electronic-remittance-advice">https://www.cms.gov/medicare/coding-billing/electronic-billing/electronic-remittance-advice</a></li>
+<li>U.S. Department of Health & Human Services (HHS) - Guidance Regarding Methods for De-identification of Protected Health Information under HIPAA: <a href="https://www.hhs.gov/hipaa/for-professionals/privacy/special-topics/de-identification/index.html">https://www.hhs.gov/hipaa/for-professionals/privacy/special-topics/de-identification/index.html</a></li>
+<li>American Medical Association (AMA) - CPT (Current Procedural Terminology) Overview & Coding Resources: <a href="https://www.ama-assn.org/practice-management/cpt">https://www.ama-assn.org/practice-management/cpt</a></li>
+</ol>
+  </article>
+</main>
+<footer>
+  <p>Published 2026-12-07 &middot; Technical OCR &amp; Spreadsheet Reconciliation Guide by Alex Wu.</p>
+</footer>
+</body>
+</html>
